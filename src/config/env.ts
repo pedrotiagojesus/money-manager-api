@@ -20,7 +20,12 @@ const envSchema = z.object({
 const result = envSchema.safeParse(process.env);
 
 if (!result.success) {
-  console.error('Variáveis de ambiente inválidas:\n' + z.prettifyError(result.error));
+  const message = 'Variáveis de ambiente inválidas:\n' + z.prettifyError(result.error);
+  console.error(message);
+
+  if (process.env.NODE_ENV === 'test') {
+    throw new Error(message);
+  }
   process.exit(1);
 }
 

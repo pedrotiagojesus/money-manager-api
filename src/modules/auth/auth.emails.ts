@@ -11,3 +11,18 @@ export function verificationEmail(name: string, link: string) {
     ].join('\n'),
   };
 }
+
+export function passwordResetEmail(name: string, link: string) {
+  return {
+    subject: 'Reposição de password',
+    text: [
+      `Olá ${name},`,
+      '',
+      'Recebemos um pedido para repor a password da tua conta.',
+      `Abre o seguinte link para definir uma nova password (válido por 1 hora):`,
+      link,
+      '',
+      'Se não fizeste este pedido, podes ignorar este email.',
+    ].join('\n'),
+  };
+}
