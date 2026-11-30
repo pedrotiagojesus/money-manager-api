@@ -67,7 +67,7 @@ export async function register({ email, password, name }: RegisterBody, mailer: 
 
   const link = `${env.APP_URL}/verificar-email?token=${token}`;
   try {
-    await mailer.send({ to: user.email, ...verificationEmail(user.name, link) });
+    await mailer.send({ to: user.email, ...verificationEmail(user.name, link, user.locale) });
   } catch (err) {
     logger.error({ err, userId: user.id }, 'Falha ao enviar o email de verificação');
   }
@@ -189,7 +189,7 @@ export async function logout(token: string | undefined) {
 export async function requestPasswordReset(email: string, mailer: Mailer) {
   const user = await prisma.user.findUnique({
     where: { email },
-    select: { id: true, email: true, name: true },
+    select: { id: true, email: true, name: true, locale: true },
   });
 
   if (!user) {
@@ -222,7 +222,7 @@ export async function requestPasswordReset(email: string, mailer: Mailer) {
   const resetUrl = `${env.APP_URL}/repor-password?token=${encodeURIComponent(rawToken)}`;
 
   try {
-    await mailer.send({ to: user.email, ...passwordResetEmail(user.name, resetUrl) });
+    await mailer.send({ to: user.email, ...passwordResetEmail(user.name, resetUrl, user.locale) });
   } catch (err) {
     logger.error({ err, userId: user.id }, 'Falha ao enviar o email de verificação');
   }
