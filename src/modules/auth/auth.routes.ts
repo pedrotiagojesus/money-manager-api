@@ -6,6 +6,8 @@ import {
   registerBodySchema,
   type UserResponse,
   verifyEmailSchema,
+  forgotPasswordBodySchema,
+  resetPasswordBodySchema,
 } from './auth.schemas.js';
 import {
   login,
@@ -14,6 +16,8 @@ import {
   REFRESH_TOKEN_TTL_MS,
   refresh,
   logout,
+  requestPasswordReset,
+  resetPassword,
 } from './auth.service.js';
 import { ACCESS_TOKEN_TTL_SECONDS } from '../../lib/jwt.js';
 import { createLoginRateLimiters } from '../../middleware/rateLimiters.js';
@@ -77,6 +81,23 @@ export function authRouter({ mailer, loginRateLimit }: AuthOptions): Router {
     await logout(tokenCookie);
     res.clearCookie('refresh_token', { path: '/api/v1/auth' });
     res.sendStatus(204);
+  });
+
+  router.post('/auth/forgot-password', (req, res) => {
+    const parsed = forgotPasswordBodySchema.parse(req.body);
+
+    void requestPasswordReset(parsed.email, mailer);
+
+    res.status(202).json({
+      message:
+        'Se o email existir na nossa base de dados, receberás um link para repor a password.',
+    });
+  });
+
+  router.post('/auth/reset-password', async (req, res) => {
+    const parsed = resetPasswordBodySchema.parse(req.body);
+    await resetPassword(parsed.token, parsed.password);
+    res.status(204).send();
   });
 
   return router;

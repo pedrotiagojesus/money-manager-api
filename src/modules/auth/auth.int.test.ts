@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
 import type { MailMessage, Mailer } from '../../lib/mailer.js';
 import { prisma } from '../../lib/prisma.js';
@@ -8,7 +8,7 @@ import { resetDatabase } from '../../../test/helpers/database.js';
 import { createUser } from '../../../test/factories/index.js';
 import { hashPassword } from '../../lib/password.js';
 import { verifyAccessToken } from '../../lib/jwt.js';
-import { loginResponseSchema } from './auth.schemas.js';
+import { forgotPasswordResponseSchema, loginResponseSchema } from './auth.schemas.js';
 import { z } from 'zod';
 
 const sent: MailMessage[] = [];
@@ -19,7 +19,7 @@ const fakeMailer: Mailer = {
   },
 };
 
-const app = createApp({ mailer: fakeMailer });
+const app = createApp({ mailer: fakeMailer, loginRateLimit: 1000 });
 const body = { email: 'Ana@Example.test', password: 'password-segura', name: 'Ana' };
 
 const email = 'ana@example.test';
@@ -54,6 +54,14 @@ const loginUser = async (email: string, password: string) => {
 
 const findRefreshTokenCookie = (cookie: string[] | undefined) => {
   return cookie?.find((c) => c.startsWith('refresh_token='));
+};
+
+const extractTokenFromEmailText = (text: string): string => {
+  const match = /token=([\w-]+)/.exec(text);
+  if (!match?.[1]) {
+    throw new Error(`Token não encontrado no corpo do email:\n${text}`);
+  }
+  return match[1];
 };
 
 beforeEach(async () => {
@@ -395,5 +403,156 @@ describe('Rate limiting no POST /api/v1/auth/login', () => {
 
     const problem = problemDetailsSchema.parse(sixthRes.body);
     expect(problem.status).toBe(429);
+  });
+});
+
+describe('POST /api/v1/auth/forgot-password', () => {
+  it('forgot com email existente devolve 202, envia 1 email e guarda o token em hash', async () => {
+    const user = await createVerifiedUser(email, password, new Date());
+
+    const res = await request(app).post('/api/v1/auth/forgot-password').send({ email });
+    expect(res.status).toBe(202);
+    const parsedBody = forgotPasswordResponseSchema.parse(res.body);
+    expect(parsedBody.message).toBeTruthy();
+
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+
+    const sentEmail = sent.at(0);
+    expect(sentEmail?.to).toBe('ana@example.test');
+
+    const rawToken = extractTokenFromEmailText(sentEmail?.text ?? '');
+    const storedToken = await prisma.passwordResetToken.findUnique({
+      where: { tokenHash: hashToken(rawToken) },
+    });
+
+    expect(storedToken).not.toBeNull();
+    expect(storedToken?.userId).toBe(user.id);
+    expect(storedToken?.tokenHash).not.toBe(rawToken);
+    expect(storedToken?.usedAt).toBeNull();
+  });
+
+  it('forgot-password com email inexistente devolve 202 com o mesmo corpo e 0 emails', async () => {
+    await createVerifiedUser(email, password, new Date());
+
+    const existingRes = await request(app).post('/api/v1/auth/forgot-password').send({ email });
+
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    sent.length = 0;
+
+    const unknownRes = await request(app)
+      .post('/api/v1/auth/forgot-password')
+      .send({ email: 'inexistente@example.test' });
+
+    expect(unknownRes.status).toBe(202);
+    expect(unknownRes.body).toEqual(existingRes.body);
+    expect(sent).toHaveLength(0);
+  });
+
+  it('reset com token válido devolve 204, funciona com a password nova e falha com a antiga', async () => {
+    const newPassword = 'a-nova-password-2026';
+    await createVerifiedUser(email, password, new Date());
+    await request(app).post('/api/v1/auth/forgot-password').send({ email });
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+
+    const rawToken = extractTokenFromEmailText(sent.at(0)?.text ?? '');
+
+    const resetRes = await request(app)
+      .post('/api/v1/auth/reset-password')
+      .send({ token: rawToken, password: newPassword });
+
+    expect(resetRes.status).toBe(204);
+
+    const oldLogin = await request(app).post('/api/v1/auth/login').send({ email, password });
+    expect(oldLogin.status).toBe(401);
+
+    const newLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email, password: newPassword });
+    console.log(newLogin.error);
+    expect(newLogin.status).toBe(200);
+  });
+
+  it('reset revoga sessões anteriores (refresh token fica revogado)', async () => {
+    const loginRes = await loginUser(email, password);
+    const refreshCookie = findRefreshTokenCookie(loginRes.get('Set-Cookie'))?.split(';')[0] ?? '';
+
+    await request(app).post('/api/v1/auth/forgot-password').send({ email });
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+
+    const rawToken = extractTokenFromEmailText(sent.at(0)?.text ?? '');
+    const resetRes = await request(app)
+      .post('/api/v1/auth/reset-password')
+      .send({ token: rawToken, password: 'nova-password-segura-123' });
+
+    expect(resetRes.status).toBe(204);
+
+    const refreshRes = await request(app)
+      .post('/api/v1/auth/refresh')
+      .set('Cookie', refreshCookie)
+      .send();
+
+    expect(refreshRes.status).toBe(401);
+  });
+
+  it('reset devolve 400 se o token for usado duas vezes, estiver expirado ou não existir', async () => {
+    await createVerifiedUser(email, password, new Date());
+    const newPassword = 'nova-password-segura-123';
+
+    // Inexistente
+    const invalidRes = await request(app)
+      .post('/api/v1/auth/reset-password')
+      .send({ token: 'token-inexistente', password: newPassword });
+    expect(invalidRes.status).toBe(400);
+
+    // Pedir token válido
+    await request(app).post('/api/v1/auth/forgot-password').send({ email });
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    const rawToken = extractTokenFromEmailText(sent.at(0)?.text ?? '');
+
+    // Expirado
+    await prisma.passwordResetToken.update({
+      where: { tokenHash: hashToken(rawToken) },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+
+    const expiredRes = await request(app)
+      .post('/api/v1/auth/reset-password')
+      .send({ token: rawToken, password: newPassword });
+    expect(expiredRes.status).toBe(400);
+
+    // Repor validade para testar uso duplo
+    await prisma.passwordResetToken.update({
+      where: { tokenHash: hashToken(rawToken) },
+      data: { expiresAt: new Date(Date.now() + 3600_000) },
+    });
+
+    const firstUse = await request(app)
+      .post('/api/v1/auth/reset-password')
+      .send({ token: rawToken, password: newPassword });
+    expect(firstUse.status).toBe(204);
+
+    const secondUse = await request(app)
+      .post('/api/v1/auth/reset-password')
+      .send({ token: rawToken, password: 'outra-password-segura-123' });
+    expect(secondUse.status).toBe(400);
+  });
+
+  it('reset com password curta devolve 400 com erro no campo password', async () => {
+    const res = await request(app)
+      .post('/api/v1/auth/reset-password')
+      .send({ token: 'qualquer-token', password: 'curta' });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ errors: [{ field: 'password' }] });
   });
 });

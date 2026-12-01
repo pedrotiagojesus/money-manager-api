@@ -1,13 +1,21 @@
-export function verificationEmail(name: string, link: string) {
+import { t } from '../../i18n/index.js';
+
+export function verificationEmail(name: string, link: string, locale: string) {
   return {
-    subject: 'Confirma o teu email no Money Manager',
-    text: [
-      `Olá ${name},`,
-      '',
-      'Para confirmares o teu email, abre este link (válido durante 24 horas):',
-      link,
-      '',
-      'Se não criaste esta conta, podes ignorar este email.',
-    ].join('\n'),
+    subject: t(locale, 'emails.verifyEmail.subject'),
+    text: t(locale, 'emails.verifyEmail.text', {
+      name: name,
+      verifyUrl: link,
+    }),
+  };
+}
+
+export function passwordResetEmail(name: string, link: string, locale: string) {
+  return {
+    subject: t(locale, 'emails.passwordReset.subject'),
+    text: t(locale, 'emails.passwordReset.text', {
+      name: name,
+      resetUrl: link,
+    }),
   };
 }

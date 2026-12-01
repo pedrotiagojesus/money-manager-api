@@ -69,4 +69,25 @@ export const authPaths: ZodOpenApiPathsObject = {
       },
     },
   },
+  '/api/v1/auth/forgot-password': {
+    post: {
+      tags: ['Autenticação'],
+      summary: 'Esquecer a password',
+      description: 'Envia um email com um link definir uma nova password',
+      responses: {
+        '202': { description: 'Email enviado com o link' },
+      },
+    },
+  },
+  '/api/v1/auth/reset-password': {
+    post: {
+      tags: ['Autenticação'],
+      summary: 'Recuperar password',
+      description: 'Define uma nova password',
+      responses: {
+        '204': { description: 'Nova password definida' },
+        '400': { description: 'Link inválido ou expirado' },
+      },
+    },
+  },
 };
