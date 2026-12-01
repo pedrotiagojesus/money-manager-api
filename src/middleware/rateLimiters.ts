@@ -16,7 +16,7 @@ export function createLoginRateLimiters(maxAttempts = 5) {
 
   const byIp = rateLimit({
     windowMs,
-    max: maxAttempts,
+    limit: maxAttempts,
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: (req) => ipKeyGenerator(req.ip ?? 'unknown'),
@@ -31,7 +31,7 @@ export function createLoginRateLimiters(maxAttempts = 5) {
 
   const byEmail = rateLimit({
     windowMs,
-    max: maxAttempts,
+    limit: maxAttempts,
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: (req) => {
