@@ -25,6 +25,25 @@ enum WorkspaceRole {
   @@map("workspace_role")
 }
 
+enum AccountKind {
+  CASH
+  INVESTMENT
+  PROPERTY
+  LIABILITY
+
+  @@map("account_kind")
+}
+
+enum Liquidity {
+  CHECKING
+  SAVINGS
+  WALLET
+  PREPAID
+  OTHER
+
+  @@map("liquidity")
+}
+
 model User {
   id              String    @id @default(uuid(7)) @db.Uuid
   email           String    @unique
@@ -100,6 +119,7 @@ model Workspace {
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   members WorkspaceMember[]
+  accounts Account[]
 
   @@map("workspaces")
 }
@@ -118,4 +138,25 @@ model WorkspaceMember {
   @@id([workspaceId, userId])
   @@index([userId])
   @@map("workspace_members")
+}
+
+model Account {
+  id             String      @id @default(uuid(7))   @map("account_id") @db.Uuid
+  workspaceId    String      @map("workspace_id")    @db.Uuid
+  kind           AccountKind @default(CASH)
+  subtype        Liquidity   @default(CHECKING)
+  name           String
+  currency       String      @default("EUR")         @db.Char(3)
+  initialBalance Decimal     @map("initial_balance") @db.Decimal(14, 2) @default(0)
+  icon           String
+  color          String
+  minBalance     Decimal?    @map("min_balance")     @db.Decimal(14, 2)
+  archivedAt     DateTime?   @map("archived_at")     @db.Timestamptz(3)
+  createdAt      DateTime    @default(now())         @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime    @updatedAt              @map("updated_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("accounts")
 }

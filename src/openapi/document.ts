@@ -1,6 +1,7 @@
 import { createDocument } from 'zod-openapi';
 import { healthPaths } from '../modules/health/health.openapi.js';
 import { authPaths } from '../modules/auth/auth.openapi.js';
+import { accountsPaths } from '../modules/accounts/accounts.openapi.js';
 
 export const openApiDocument = createDocument({
   openapi: '3.1.0',
@@ -12,5 +13,6 @@ export const openApiDocument = createDocument({
   paths: {
     ...healthPaths,
     ...authPaths,
+    ...accountsPaths,
   },
 });

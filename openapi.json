@@ -172,6 +172,247 @@
           }
         }
       }
+    },
+    "/api/v1/accounts": {
+      "get": {
+        "tags": ["Contas"],
+        "summary": "Listar contas",
+        "description": "Lista as contas do espaço de trabalho com o saldo calculado.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "includeArchived",
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de contas devolvida"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Sem permissão no espaço de trabalho"
+          }
+        }
+      },
+      "post": {
+        "tags": ["Contas"],
+        "summary": "Criar conta",
+        "description": "Cria uma nova conta de liquidez no espaço de trabalho.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "default": "CASH",
+                    "type": "string",
+                    "enum": ["CASH", "INVESTMENT", "PROPERTY", "LIABILITY"]
+                  },
+                  "subtype": {
+                    "default": "CHECKING",
+                    "type": "string",
+                    "enum": ["CHECKING", "SAVINGS", "WALLET", "PREPAID", "OTHER"]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "currency": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 3
+                  },
+                  "initialBalance": {
+                    "default": "0.00",
+                    "type": "string",
+                    "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "icon": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  },
+                  "color": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "minBalance": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$"
+                  }
+                },
+                "required": ["name", "icon", "color"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Conta criada"
+          },
+          "400": {
+            "description": "Dados de conta inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Requer papel EDITOR ou OWNER"
+          }
+        }
+      }
+    },
+    "/api/v1/accounts/{accountId}": {
+      "get": {
+        "tags": ["Contas"],
+        "summary": "Obter detalhe da conta",
+        "description": "Devolve os detalhes e o saldo calculado de uma conta.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Detalhe da conta"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Sem permissão no espaço de trabalho"
+          },
+          "404": {
+            "description": "Conta não encontrada"
+          }
+        }
+      },
+      "patch": {
+        "tags": ["Contas"],
+        "summary": "Atualizar conta",
+        "description": "Atualiza atributos da conta no espaço de trabalho.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "subtype": {
+                    "type": "string",
+                    "enum": ["CHECKING", "SAVINGS", "WALLET", "PREPAID", "OTHER"]
+                  },
+                  "icon": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  },
+                  "color": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "minBalance": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "initialBalance": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Conta atualizada"
+          },
+          "400": {
+            "description": "Dados de atualização inválidos"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Requer papel EDITOR ou OWNER"
+          },
+          "404": {
+            "description": "Conta não encontrada"
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Contas"],
+        "summary": "Arquivar conta",
+        "description": "Define archivedAt na conta em vez de apagar fisicamente.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Conta arquivada"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Requer papel EDITOR ou OWNER"
+          },
+          "404": {
+            "description": "Conta não encontrada"
+          }
+        }
+      }
     }
   },
   "components": {

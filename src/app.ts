@@ -8,6 +8,7 @@ import { requestLogger } from './middleware/requestLogger.js';
 import { openApiRouter } from './openapi/openapi.routes.js';
 import cookieParser from 'cookie-parser';
 import { workspaceRouter } from './modules/workspaces/workspaces.routes.js';
+import { accountsRouter } from './modules/accounts/accounts.routes.js';
 import cors from 'cors';
 import helmet from 'helmet';
 import { env } from './config/env.js';
@@ -53,6 +54,7 @@ export function createApp({
   app.use('/api/v1', authRouter({ mailer, loginRateLimit }));
   app.use('/api/v1', userRouter());
   app.use('/api/v1', workspaceRouter());
+  app.use('/api/v1', accountsRouter());
   if (docs) {
     app.use(openApiRouter());
   }
