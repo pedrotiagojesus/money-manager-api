@@ -1,6 +1,5 @@
 // Factories: criam dados válidos para os testes, com valores por defeito
-// que cada teste pode alterar. Próxima: createAccount (#12).
-import type { Prisma, User, WorkspaceRole } from '../../src/generated/prisma/client.js';
+import type { Prisma, User, Workspace, WorkspaceRole } from '../../src/generated/prisma/client.js';
 import { prisma } from '../../src/lib/prisma.js';
 
 let sequence = 0;
@@ -41,4 +40,23 @@ export async function createWorkspace({
     },
   });
   return { workspace, owner: user };
+}
+
+type AccountOverrides = Partial<Omit<Prisma.AccountCreateInput, 'workspace'>> & {
+  workspace?: Workspace;
+};
+
+export async function createAccount({ workspace, ...overrides }: AccountOverrides = {}) {
+  const ws = workspace ?? (await createWorkspace()).workspace;
+  const n = nextSequence();
+
+  return prisma.account.create({
+    data: {
+      name: `Conta ${n}`,
+      icon: 'bi-bank',
+      color: '#0d6efd',
+      workspaceId: ws.id,
+      ...overrides,
+    },
+  });
 }
