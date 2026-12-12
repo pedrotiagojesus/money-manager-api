@@ -137,12 +137,10 @@ describe('seed e regras do serviço', () => {
 
 describe('endpoints HTTP', () => {
   it('isola categorias entre espaços de trabalho diferentes', async () => {
-    const ana = await createUser({ name: 'Ana' });
+    const { workspace: anaWs, owner: ana } = await createWorkspace();
     const anaToken = await signAccessToken(ana.id);
-    const { workspace: anaWs } = await createWorkspace({ owner: ana });
 
-    const bruno = await createUser({ name: 'Bruno' });
-    const { workspace: brunoWs } = await createWorkspace({ owner: bruno });
+    const { workspace: brunoWs } = await createWorkspace();
 
     await createCategoryRecord(brunoWs.id, null, {
       name: 'Categoria Privada Bruno',
