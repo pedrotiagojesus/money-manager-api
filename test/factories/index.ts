@@ -1,6 +1,13 @@
 // Factories: criam dados válidos para os testes, com valores por defeito
-import type { Prisma, User, Workspace, WorkspaceRole } from '../../src/generated/prisma/client.js';
+import type {
+  Category,
+  Prisma,
+  User,
+  Workspace,
+  WorkspaceRole,
+} from '../../src/generated/prisma/client.js';
 import { prisma } from '../../src/lib/prisma.js';
+import { seedDefaultCategories } from '../../src/modules/categories/default-categories.js';
 
 let sequence = 0;
 
@@ -24,20 +31,30 @@ export function createUser(overrides: Partial<Prisma.UserCreateInput> = {}) {
 type WorkspaceOverrides = Partial<Omit<Prisma.WorkspaceCreateInput, 'members'>> & {
   owner?: User;
   role?: WorkspaceRole;
+  seedDefaults?: boolean;
 };
 
 export async function createWorkspace({
   owner,
   role = 'OWNER',
+  seedDefaults = false,
   ...overrides
 }: WorkspaceOverrides = {}) {
   const user = owner ?? (await createUser());
-  const workspace = await prisma.workspace.create({
-    data: {
-      name: `Espaço ${nextSequence()}`,
-      ...overrides,
-      members: { create: { userId: user.id, role, acceptedAt: new Date() } },
-    },
+  const workspace = await prisma.$transaction(async (tx) => {
+    const createdWorkspace = await tx.workspace.create({
+      data: {
+        name: `Espaço ${nextSequence()}`,
+        ...overrides,
+        members: { create: { userId: user.id, role, acceptedAt: new Date() } },
+      },
+    });
+
+    if (seedDefaults) {
+      await seedDefaultCategories(createdWorkspace.id, tx);
+    }
+
+    return createdWorkspace;
   });
   return { workspace, owner: user };
 }
@@ -56,6 +73,37 @@ export async function createAccount({ workspace, ...overrides }: AccountOverride
       icon: 'bi-bank',
       color: '#0d6efd',
       workspaceId: ws.id,
+      ...overrides,
+    },
+  });
+}
+
+type CategoryOverrides = Partial<
+  Omit<Prisma.CategoryUncheckedCreateInput, 'workspaceId' | 'parentId' | 'type'>
+> & {
+  workspace?: Workspace;
+  type?: 'EXPENSE' | 'INCOME';
+  parent?: Pick<Category, 'id'> | null;
+};
+
+export async function createCategory({
+  workspace,
+  type,
+  parent,
+  ...overrides
+}: CategoryOverrides = {}) {
+  const ws = workspace ?? (await createWorkspace()).workspace;
+  const n = nextSequence();
+
+  return prisma.category.create({
+    data: {
+      workspaceId: ws.id,
+      parentId: parent?.id ?? null,
+      type: type ?? 'EXPENSE',
+      name: `Categoria ${n}`,
+      icon: 'bi-tag',
+      color: '#0d6efd',
+      position: 0,
       ...overrides,
     },
   });

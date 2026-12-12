@@ -1,4 +1,5 @@
 import { prisma } from '../../lib/prisma.js';
+import { seedDefaultCategories } from '../categories/default-categories.js';
 import type { CreateWorkspaceInput } from './workspaces.schemas.js';
 
 export async function listUserWorkspaces(userId: string) {
@@ -31,27 +32,31 @@ export async function listUserWorkspaces(userId: string) {
 }
 
 export async function createWorkspaceForUser(userId: string, intput: CreateWorkspaceInput) {
-  const workspace = await prisma.workspace.create({
-    data: {
-      name: intput.name,
-      members: {
-        create: {
-          userId,
-          role: 'OWNER',
-          acceptedAt: new Date(),
+  return await prisma.$transaction(async (tx) => {
+    const workspace = await tx.workspace.create({
+      data: {
+        name: intput.name,
+        members: {
+          create: {
+            userId,
+            role: 'OWNER',
+            acceptedAt: new Date(),
+          },
         },
       },
-    },
-    select: {
-      id: true,
-      name: true,
-      createdAt: true,
-      updatedAt: true,
-    },
-  });
+      select: {
+        id: true,
+        name: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
 
-  return {
-    ...workspace,
-    role: 'OWNER' as const,
-  };
+    await seedDefaultCategories(workspace.id, tx);
+
+    return {
+      ...workspace,
+      role: 'OWNER' as const,
+    };
+  });
 }

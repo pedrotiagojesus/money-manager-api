@@ -44,6 +44,13 @@ enum Liquidity {
   @@map("liquidity")
 }
 
+enum CategoryType {
+  INCOME
+  EXPENSE
+
+  @@map("category_type")
+}
+
 model User {
   id              String    @id @default(uuid(7)) @db.Uuid
   email           String    @unique
@@ -120,6 +127,7 @@ model Workspace {
 
   members WorkspaceMember[]
   accounts Account[]
+  categories Category[]
 
   @@map("workspaces")
 }
@@ -159,4 +167,27 @@ model Account {
 
   @@index([workspaceId])
   @@map("accounts")
+}
+
+model Category {
+  id             String         @id @default(uuid(7))   @map("category_id") @db.Uuid
+  workspaceId    String         @map("workspace_id")    @db.Uuid
+  parentId       String?        @map("parent_id")       @db.Uuid
+  type           CategoryType
+  name           String
+  icon           String
+  color          String
+  position       Int            @default(0)
+  archivedAt     DateTime?      @map("archived_at")     @db.Timestamptz(3)
+  createdAt      DateTime       @default(now())         @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt              @map("updated_at") @db.Timestamptz(3)
+
+  workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  parent    Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children  Category[] @relation("CategoryHierarchy")
+
+  @@unique([workspaceId, type, parentId, name])
+  @@index([workspaceId, type, parentId])
+  @@index([workspaceId])
+  @@map("categories")
 }
