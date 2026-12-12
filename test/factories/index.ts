@@ -1,4 +1,5 @@
 // Factories: criam dados válidos para os testes, com valores por defeito
+import { randomUUID } from 'crypto';
 import type {
   Category,
   Prisma,
@@ -18,9 +19,10 @@ function nextSequence() {
 
 export function createUser(overrides: Partial<Prisma.UserCreateInput> = {}) {
   const n = nextSequence();
+  const suffix = randomUUID().slice(0, 8);
   return prisma.user.create({
     data: {
-      email: `user${n}@example.test`,
+      email: `user${n}-${suffix}@example.test`,
       name: `Utilizador ${n}`,
       passwordHash: 'hash-fixo-de-teste',
       ...overrides,
