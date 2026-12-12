@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 export interface FieldError {
   field: string;
   message: string;
@@ -13,3 +15,13 @@ export class HttpError extends Error {
     this.name = 'HttpError';
   }
 }
+
+export const fieldErrorSchema = z.object({
+  field: z.string(),
+  message: z.string(),
+});
+
+export const httpErrorResponseSchema = z.object({
+  message: z.string(),
+  errors: z.array(fieldErrorSchema).optional(),
+});

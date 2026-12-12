@@ -12,6 +12,7 @@ import { accountsRouter } from './modules/accounts/accounts.routes.js';
 import cors from 'cors';
 import helmet from 'helmet';
 import { env } from './config/env.js';
+import { categoriesRouter } from './modules/categories/categories.routes.js';
 
 interface AppDeps {
   checkDatabase?: HealthCheck;
@@ -55,6 +56,7 @@ export function createApp({
   app.use('/api/v1', userRouter());
   app.use('/api/v1', workspaceRouter());
   app.use('/api/v1', accountsRouter());
+  app.use('/api/v1', categoriesRouter());
   if (docs) {
     app.use(openApiRouter());
   }
