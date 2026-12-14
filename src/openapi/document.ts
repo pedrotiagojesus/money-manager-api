@@ -4,6 +4,7 @@ import { healthPaths } from '../modules/health/health.openapi.js';
 import { authPaths } from '../modules/auth/auth.openapi.js';
 import { accountsPaths } from '../modules/accounts/accounts.openapi.js';
 import { categoriesPaths } from '../modules/categories/categories.openai.js';
+import { workspacesPaths } from '../modules/workspaces/workspaces.openai.js';
 
 export const openApiDocument = createDocument({
   openapi: '3.1.0',
@@ -16,6 +17,7 @@ export const openApiDocument = createDocument({
     ...healthPaths,
     ...authPaths,
     ...accountsPaths,
+    ...workspacesPaths,
     ...categoriesPaths,
   },
 });
